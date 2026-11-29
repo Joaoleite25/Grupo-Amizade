@@ -12,6 +12,7 @@ import { parseLisbonDateTime } from "@/lib/utils";
 import {
   AboutSchema,
   ActivitySchema,
+  BirthDateSchema,
   FooterSchema,
   NewsSchema,
   fieldErrors,
@@ -298,6 +299,31 @@ export async function changeUserRole(_: FormState, formData: FormData): Promise<
     await db.user.update({ where: { id: target.id }, data: { roleId: role.id } });
     revalidatePath("/area/gestao/utilizadores");
     return { ok: true, message: `${target.name} é agora ${role.name}.` };
+  });
+}
+
+/**
+ * Corrige a data de nascimento de um utilizador. O próprio não a pode mudar no perfil,
+ * porque decide se as inscrições precisam da autorização do encarregado de educação.
+ * Mesmas regras de hierarquia que `changeUserRole`.
+ */
+export async function changeUserBirthDate(_: FormState, formData: FormData): Promise<FormState> {
+  return guarded({}, async () => {
+    const actor = await assertPermission("MANAGE_USERS");
+    const target = await db.user.findUnique({ where: { id: String(formData.get("userId")) }, include: { role: true } });
+    if (!target) return { message: "Utilizador inválido." };
+
+    if (target.id === actor.id) return { message: "Não podes alterar a tua própria data de nascimento." };
+    if (actor.role.level < MASTER_LEVEL && target.role.level >= actor.role.level) {
+      return { message: "Só podes gerir utilizadores abaixo do teu nível." };
+    }
+
+    const parsed = BirthDateSchema.safeParse(formData.get("birthDate"));
+    if (!parsed.success) return { message: parsed.error.issues[0]!.message };
+
+    await db.user.update({ where: { id: target.id }, data: { birthDate: new Date(parsed.data) } });
+    revalidatePath("/area/gestao/utilizadores");
+    return { ok: true, message: `Data de nascimento de ${target.name} corrigida.` };
   });
 }
 

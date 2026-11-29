@@ -82,6 +82,13 @@ export const ProfileSchema = z.object({
   // por isso o próprio utilizador não a pode mudar depois do registo.
 });
 
+/** Correção da data de nascimento pela gestão (as mesmas regras do registo). */
+export const BirthDateSchema = z.iso
+  .date({ error: "Data inválida." })
+  .refine((d) => new Date(d) < new Date() && new Date(d) > new Date("1900-01-01"), {
+    error: "Data de nascimento inválida.",
+  });
+
 export const ChangePasswordSchema = z
   .object({
     currentPassword: z.string().min(1, { error: "Escreve a palavra-passe atual." }),

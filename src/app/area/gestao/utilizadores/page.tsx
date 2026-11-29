@@ -17,6 +17,7 @@ export default async function ManageUsersPage() {
         name: true,
         username: true,
         email: true,
+        birthDate: true,
         createdAt: true,
         role: { select: { id: true, name: true, level: true } },
       },
@@ -26,7 +27,7 @@ export default async function ManageUsersPage() {
 
   return (
     <>
-      <PageHeader title="Utilizadores" description="Altera o nível dos utilizadores abaixo do teu." />
+      <PageHeader title="Utilizadores" description="Altera o nível e corrige a data de nascimento dos utilizadores abaixo do teu." />
       <UsersTable
         users={users}
         roles={roles}
