@@ -78,7 +78,8 @@ export const LoginSchema = z.object({
 export const ProfileSchema = z.object({
   name: z.string().trim().min(3, { error: "Escreve o nome completo." }).max(100),
   email: z.email({ error: "Email inválido." }).trim().toLowerCase(),
-  birthDate: z.iso.date({ error: "Data inválida." }),
+  // Sem data de nascimento: decide se é preciso a autorização do encarregado,
+  // por isso o próprio utilizador não a pode mudar depois do registo.
 });
 
 export const ChangePasswordSchema = z

@@ -3,7 +3,14 @@ import { can, getCurrentUser } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { fileSlug } from "@/lib/calendar";
 
-const cell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
+/**
+ * Um texto que comece por = + - @ (ou tab/enter) seria uma fórmula no Excel.
+ * Com um apóstrofo à frente, o Excel mostra-o como texto.
+ */
+const cell = (v: string | number) => {
+  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
+  return `"${s.replace(/"/g, '""')}"`;
+};
 
 /** Exporta os inscritos de uma atividade em CSV (abre no Excel). */
 export async function GET(_req: Request, ctx: RouteContext<"/area/gestao/inscricoes/[id]/csv">) {
