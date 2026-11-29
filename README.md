@@ -92,6 +92,22 @@ Outros comandos: `npm run db:studio` (ver a base de dados no browser), `npm run 
 
 > Sem `RESEND_API_KEY`, o link de recuperação da password aparece no terminal em vez de ser enviado por email.
 
+## Testes
+
+```bash
+npm test              # corre todos os testes uma vez
+npm run test:watch    # volta a correr os testes a cada alteração
+```
+
+Os testes usam o **Vitest** e estão em `tests/`:
+
+- `tests/unit/`: datas na hora de Lisboa (incluindo a mudança de hora), idade para a autorização do encarregado, validação dos formulários, exportação CSV e ficheiros de calendário.
+- `tests/integration/`: as server actions a sério contra uma base de dados PostgreSQL: limite de vagas, lista de espera (ordem de chegada, ninguém passa à frente), cancelar, apagar a conta, aumentar o limite, autorização do encarregado, atividades internas e inscrições em simultâneo (para provar que o `SELECT … FOR UPDATE` nunca deixa ultrapassar o limite).
+
+Os testes de integração precisam do `npm run db` a correr e usam a base de dados `TEST_DATABASE_URL` do `.env` (criada automaticamente, tem de acabar em `_test`, porque os testes apagam tudo entre cada caso). Sem ela, só correm os testes unitários.
+
+Em cada push para `main` e em cada pull request, o **GitHub Actions** (`.github/workflows/ci.yml`) corre o lint, os tipos, os testes com um PostgreSQL próprio, as migrações e o build.
+
 ## Publicar (Vercel + Neon)
 
 1. Põe o projeto num repositório GitHub.

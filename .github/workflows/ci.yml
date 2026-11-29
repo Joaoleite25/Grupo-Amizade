@@ -1,0 +1,61 @@
+# Verifica cada push e pull request: lint, tipos, testes (com PostgreSQL) e build.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: amizade
+          POSTGRES_PASSWORD: amizade
+          POSTGRES_DB: amizade
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U amizade"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DATABASE_URL: postgresql://amizade:amizade@localhost:5432/amizade
+      TEST_DATABASE_URL: postgresql://amizade:amizade@localhost:5432/amizade_test
+      APP_URL: http://localhost:3000
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci # também corre o prisma generate (postinstall)
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tipos
+        run: npm run typecheck
+
+      - name: Testes
+        run: npm test
+
+      - name: Migrações numa base de dados vazia
+        run: npx prisma migrate deploy
+
+      - name: Build
+        run: npx next build

@@ -2,15 +2,8 @@ import { db } from "@/lib/db";
 import { can, getCurrentUser } from "@/lib/auth";
 import { formatDate } from "@/lib/utils";
 import { fileSlug } from "@/lib/calendar";
+import { toCsv } from "@/lib/csv";
 
-/**
- * Um texto que comece por = + - @ (ou tab/enter) seria uma fórmula no Excel.
- * Com um apóstrofo à frente, o Excel mostra-o como texto.
- */
-const cell = (v: string | number) => {
-  const s = typeof v === "string" && /^[=+\-@\t\r]/.test(v) ? `'${v}` : String(v);
-  return `"${s.replace(/"/g, '""')}"`;
-};
 
 /** Exporta os inscritos de uma atividade em CSV (abre no Excel). */
 export async function GET(_req: Request, ctx: RouteContext<"/area/gestao/inscricoes/[id]/csv">) {
@@ -37,8 +30,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/area/gestao/inscric
       formatDate(r.createdAt),
     ]),
   ];
-  // BOM + ";" para o Excel em português abrir com acentos e colunas certas.
-  const csv = "﻿" + rows.map((r) => r.map(cell).join(";")).join("\r\n");
+  const csv = toCsv(rows);
   const name = fileSlug(activity.title);
 
   return new Response(csv, {
