@@ -41,6 +41,12 @@ export async function readSession() {
   return session.userId;
 }
 
+/** Id (hash do token) da sessão deste pedido, ou "" se não houver. */
+export async function currentSessionId() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  return token ? hashToken(token) : "";
+}
+
 export async function destroySession() {
   const store = await cookies();
   const token = store.get(COOKIE)?.value;

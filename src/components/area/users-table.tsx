@@ -3,11 +3,11 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { Search, Users } from "lucide-react";
 import { toast } from "sonner";
-import { changeUserRole } from "@/app/actions/admin";
+import { changeUserBirthDate, changeUserRole } from "@/app/actions/admin";
 import { Input, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/client";
 import { Badge, EmptyState } from "@/components/ui/misc";
-import { formatDate, initials } from "@/lib/utils";
+import { formatDate, initials, toDateInputValue } from "@/lib/utils";
 
 type Role = { id: number; name: string; level: number };
 type UserRow = {
@@ -15,6 +15,7 @@ type UserRow = {
   name: string;
   username: string;
   email: string;
+  birthDate: Date;
   createdAt: Date;
   role: Role;
 };
@@ -48,6 +49,41 @@ function RoleForm({ user, assignable, editable }: { user: UserRow; assignable: R
         ))}
       </Select>
       {roleId !== String(user.role.id) && (
+        <SubmitButton size="sm" pendingText="...">
+          Guardar
+        </SubmitButton>
+      )}
+    </form>
+  );
+}
+
+/** A data de nascimento só a gestão a corrige (decide a autorização do encarregado). */
+function BirthDateForm({ user, editable }: { user: UserRow; editable: boolean }) {
+  const [state, action] = useActionState(changeUserBirthDate, undefined);
+  const saved = toDateInputValue(user.birthDate);
+  const [value, setValue] = useState(saved);
+
+  useEffect(() => {
+    if (!state?.message) return;
+    if (state.ok) toast.success(state.message);
+    else toast.error(state.message);
+  }, [state]);
+
+  if (!editable) return <span className="whitespace-nowrap text-muted">{formatDate(user.birthDate, { month: "short" })}</span>;
+
+  return (
+    <form action={action} className="flex items-center gap-2">
+      <input type="hidden" name="userId" value={user.id} />
+      <Input
+        type="date"
+        name="birthDate"
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        aria-label={`Data de nascimento de ${user.name}`}
+        className="h-9 w-40"
+        required
+      />
+      {value !== saved && (
         <SubmitButton size="sm" pendingText="...">
           Guardar
         </SubmitButton>
@@ -109,11 +145,12 @@ export function UsersTable({
         <EmptyState icon={<Users />} title="Nenhum utilizador encontrado" />
       ) : (
         <div className="overflow-x-auto rounded-2xl border border-border bg-surface">
-          <table className="w-full min-w-[40rem] text-sm">
+          <table className="w-full min-w-[52rem] text-sm">
             <thead className="border-b border-border text-left text-xs text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Utilizador</th>
                 <th className="px-4 py-3 font-medium">Email</th>
+                <th className="px-4 py-3 font-medium">Nascimento</th>
                 <th className="px-4 py-3 font-medium">Registo</th>
                 <th className="px-4 py-3 font-medium">Nível</th>
               </tr>
@@ -135,6 +172,9 @@ export function UsersTable({
                     </div>
                   </td>
                   <td className="px-4 py-3 text-muted">{u.email}</td>
+                  <td className="px-4 py-3">
+                    <BirthDateForm user={u} editable={canEdit(u)} />
+                  </td>
                   <td className="px-4 py-3 whitespace-nowrap text-muted">{formatDate(u.createdAt, { month: "short" })}</td>
                   <td className="px-4 py-3">
                     <RoleForm user={u} assignable={assignable} editable={canEdit(u)} />

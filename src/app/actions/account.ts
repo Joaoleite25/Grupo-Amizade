@@ -2,10 +2,13 @@
 
 import bcrypt from "bcryptjs";
 import { redirect } from "next/navigation";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
-import { destroySession } from "@/lib/session";
+import { TAGS } from "@/lib/data";
+import { currentSessionId, destroySession } from "@/lib/session";
+import { lockActivity, notifyPromoted, promoteWaitlist, type Promoted } from "@/lib/waitlist";
 import { MASTER_LEVEL } from "@/lib/permissions";
 import { ChangePasswordSchema, ProfileSchema, fieldErrors, formValues, type FormState } from "@/lib/validation";
 
@@ -23,7 +26,7 @@ export async function updateProfile(_: FormState, formData: FormData): Promise<F
 
   await db.user.update({
     where: { id: user.id },
-    data: { ...parsed.data, birthDate: new Date(parsed.data.birthDate) },
+    data: parsed.data,
   });
   revalidatePath("/area", "layout");
   return { ok: true, message: "Perfil atualizado." };
@@ -39,11 +42,13 @@ export async function changePassword(_: FormState, formData: FormData): Promise<
     return { errors: { currentPassword: ["Palavra-passe atual incorreta."] } };
   }
 
-  await db.user.update({
-    where: { id: user.id },
-    data: { passwordHash: await bcrypt.hash(parsed.data.password, 12) },
-  });
-  return { ok: true, message: "Palavra-passe alterada." };
+  const newHash = await bcrypt.hash(parsed.data.password, 12);
+  await db.$transaction([
+    db.user.update({ where: { id: user.id }, data: { passwordHash: newHash } }),
+    // Termina as sessões noutros dispositivos; esta continua aberta.
+    db.session.deleteMany({ where: { userId: user.id, NOT: { id: await currentSessionId() } } }),
+  ]);
+  return { ok: true, message: "Palavra-passe alterada. As sessões noutros dispositivos foram terminadas." };
 }
 
 /** RGPD: o utilizador pode apagar a própria conta e todas as inscrições. */
@@ -60,6 +65,19 @@ export async function deleteAccount(_: FormState, formData: FormData): Promise<F
   }
 
   await destroySession();
-  await db.user.delete({ where: { id: user.id } });
+  // Apagar a conta apaga as inscrições: os lugares que ficam livres vão para a lista de espera.
+  const promoted = await db.$transaction(async (tx) => {
+    const registrations = await tx.registration.findMany({ where: { userId: user.id }, select: { activityId: true } });
+    // Bloqueia sempre pela mesma ordem, para duas transações não ficarem à espera uma da outra.
+    const activityIds = registrations.map((r) => r.activityId).sort();
+    for (const id of activityIds) await lockActivity(tx, id);
+    await tx.user.delete({ where: { id: user.id } });
+    const promoted: Promoted[] = [];
+    for (const id of activityIds) promoted.push(...(await promoteWaitlist(tx, id)));
+    return promoted;
+  });
+
+  if (promoted.length) after(() => notifyPromoted(promoted));
+  updateTag(TAGS.activities);
   redirect("/?conta=apagada");
 }

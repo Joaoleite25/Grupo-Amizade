@@ -44,8 +44,9 @@ export function ProfileForm({ defaults }: { defaults: { name: string; email: str
           <Field label="Email" name="email" errors={e.email}>
             <Input id="email" name="email" type="email" defaultValue={v.email} autoComplete="email" required />
           </Field>
-          <Field label="Data de nascimento" name="birthDate" errors={e.birthDate}>
-            <Input id="birthDate" name="birthDate" type="date" defaultValue={v.birthDate} required />
+          <Field label="Data de nascimento" name="birthDate" hint="Para a corrigir, fala com a direção do grupo.">
+            {/* Sem `name`: não é enviada, e o servidor ignora-a. */}
+            <Input id="birthDate" type="date" defaultValue={defaults.birthDate} disabled />
           </Field>
         </div>
         <div>
